@@ -16,6 +16,7 @@ let roomCode = null;
 
 (async function boot() {
   const params = new URLSearchParams(location.search);
+  if (params.get('tour') === '1') return openTour();
   if (params.get('preview') === '1' && await tryPreview()) return;
   const urlCode = (params.get('code') || '').replace(/\D/g, '');
   if (urlCode) {
@@ -42,9 +43,12 @@ async function tryCode(code) {
   }
 }
 
-// Admin preview: reuses the staff editor's login session (same origin, same
-// Supabase project) to read content directly — no room code needed. Renders
-// the guest view byte-for-byte, plus a banner only the admin sees.
+// Staff preview: reuses the staff page's login session (same origin, same
+// Supabase project) to read content directly — no room code needed. Any
+// signed-in staff member can use it (2026-12-17; admins only before), which
+// the database already allowed: "staff read concierge content" is open to
+// every staff account. Renders the guest view byte-for-byte, plus a banner
+// only staff see.
 async function tryPreview() {
   try {
     const { data: { session } } = await db.auth.getSession();
@@ -75,6 +79,7 @@ $('gateCode').addEventListener('input', async e => {
   const code = e.target.value.replace(/\D/g, '').slice(0, 6);
   e.target.value = code;
   $('gateError').classList.add('hidden');
+  $('tourBtn').classList.toggle('hidden', code !== TOUR_CODE);
   if (code.length !== 6) return;
   $('gateBusy').classList.remove('hidden');
   const ok = await tryCode(code);
@@ -84,6 +89,114 @@ $('gateCode').addEventListener('input', async e => {
     $('gateError').classList.remove('hidden');
   }
 });
+
+// ---------- welcome tour ----------
+//
+// Staff type 1111 in the code box to show a new guest what the app does
+// before they reach their room. Decided entirely in the page: 1111 never
+// goes to concierge_bootstrap, so it is not a code, opens no session, and
+// costs nothing against the wrong-code throttle.
+
+const TOUR_CODE = '1111';
+
+$('tourBtn').onclick = () => {
+  $('gateCode').value = '';
+  $('tourBtn').classList.add('hidden');
+  openTour();
+};
+
+async function openTour() {
+  let tour = {};
+  try {
+    // Public read of exactly two rows (tour + welcome), db/009. Before that
+    // migration runs, or if it fails, the built-in cards stand in.
+    const { data, error } = await db.rpc('concierge_tour');
+    if (!error && data) tour = data;
+  } catch { /* built-in cards below */ }
+  const saved = arr(block(tour, 'tour').v.cards).filter(c => c && typeof c === 'object');
+  renderTour(saved.length ? saved : DEFAULT_TOUR, str(block(tour, 'welcome').v.message));
+
+  // Staff who opened it from the staff page get the banner back.
+  try {
+    const { data: { session } } = await db.auth.getSession();
+    if (session) {
+      $('previewText').textContent = 'Staff preview: the welcome tour, as guests see it.';
+      $('previewBar').classList.remove('hidden');
+    }
+  } catch { /* guests: no banner */ }
+
+  $('gate').classList.add('hidden');
+  $('app').classList.add('hidden');
+  $('tour').classList.remove('hidden');
+  window.scrollTo(0, 0);
+}
+
+function renderTour(cards, welcome) {
+  $('tourWelcome').classList.toggle('hidden', !welcome);
+  if (welcome) setFmt($('tourWelcomeText'), welcome);
+
+  const wrap = $('tourCards');
+  wrap.textContent = '';
+  let step = 0;
+  cards.forEach(c => {
+    const ico = str(c.ico), title = str(c.title), body = str(c.body);
+    if (!title && !body) return;
+    if (c.menu) {
+      // Drawn as the guest page's own food card. The bridge to Menu: no room
+      // code yet, so the guest can browse; ordering asks for the room there.
+      const sec = document.createElement('section');
+      sec.className = 'card link-card';
+      const a = document.createElement('a');
+      a.href = `${MENU_URL}/?from=concierge`;
+      const coin = document.createElement('span');
+      coin.className = 'card-ico menu-ico';
+      coin.textContent = ico;
+      const mid = document.createElement('span');
+      const strong = document.createElement('strong');
+      setFmt(strong, title);
+      const sub = document.createElement('span');
+      sub.className = 'menu-sub';
+      setFmt(sub, body);
+      mid.append(strong, document.createElement('br'), sub);
+      const arrow = document.createElement('span');
+      arrow.className = 'arrow';
+      arrow.textContent = '→';
+      a.append(coin, mid, arrow);
+      sec.appendChild(a);
+      wrap.appendChild(sec);
+      return;
+    }
+    step += 1;
+    const sec = document.createElement('section');
+    sec.className = 'card';
+    const h = document.createElement('h2');
+    const num = document.createElement('span');
+    num.className = 'step-num';
+    num.textContent = String(step);
+    const ic = document.createElement('span');
+    ic.className = 'card-ico';
+    ic.textContent = ico;
+    const t = document.createElement('span');
+    setFmt(t, title);
+    h.append(num, ic, t);
+    const p = document.createElement('p');
+    p.className = 'muted tour-body';
+    setFmt(p, body);
+    sec.append(h, p);
+    wrap.appendChild(sec);
+  });
+}
+
+$('tourDone').onclick = () => {
+  $('tour').classList.add('hidden');
+  $('previewBar').classList.add('hidden');
+  // A staff session may have opened the tour; the guest still needs the code
+  // box, so drop the ?tour=1 and go straight to it.
+  if (location.search) history.replaceState(null, '', location.pathname);
+  const saved = localStorage.getItem(CODE_KEY) || '';
+  if (saved.length === 6) { tryCode(saved).then(ok => { if (!ok) showGate(); }); return; }
+  showGate();
+};
 
 $('switchRoom').onclick = () => {
   localStorage.removeItem(CODE_KEY);

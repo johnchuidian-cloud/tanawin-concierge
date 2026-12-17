@@ -49,6 +49,8 @@ with an explicit "staff are back at 7am" message (hours in the
 |---|---|---|---|
 | Guest info | `index.html` | Guests | 6-digit room access code (same codes as Menu) |
 | Content editor | `staff.html` | Admins (Lexi) | Menu's staff login (name + PIN) |
+| Staff view | `staff.html` | All other staff | Same login; switch to guest view / welcome tour, no editing |
+| Welcome tour | `index.html` (1111) | Anyone | None: public on purpose, holds nothing private |
 
 Guest content: wifi (with tap-to-copy + scan-to-join QR), Sinagtala pool hours,
 getting-around directions + swappable map, key facts (staff hours, last call,
@@ -66,11 +68,22 @@ a printer that cannot take A3. This is what makes code rotation routine:
 change a code, print a fresh card. Reads `rooms` under the staff session;
 codes never leave the authenticated page.
 
-**Admin preview:** the editor's "👁 Guest view" button opens `/?preview=1` in a
-new tab — it reuses the editor's login session to render the guest view exactly
-as guests see it (plus a bottom banner with a back link), no room code needed.
-Without a staff session the flag is inert and falls through to the normal code
-gate, so guests can never reach or even detect it.
+**Staff preview:** every staff member can sign in (since 2026-12-17; admins
+only before). Admins land in the editor, everyone else in a staff view. The
+"👁 Guest view" button switches to `/?preview=1` in the same tab, which reuses
+the login session to render the guest view exactly as guests see it, plus a
+bottom banner with "Back to staff view". Without a staff session the flag is
+inert and falls through to the normal code gate, so guests can never reach or
+even detect it. Room cards and the reviews archive send non-admins back to the
+staff view; reviews are admin-only in the database too (`db/009`).
+
+**Welcome tour:** staff type `1111` in the guest code box and tap "Open the
+welcome tour" — a few cards introducing the Concierge and Menu to a new guest,
+in the guest page's own styling. `1111` is handled in the page and never sent
+as a room code. Admins edit the cards in the editor's "Welcome tour" block;
+until that is saved, or before `db/009` has been run, the built-in cards in
+`js/config.js` show. Anyone can open the tour, so it must never hold room
+codes, wifi passwords or phone numbers (the editor block says so).
 
 Phases 2 (requests + combined staff queue in Menu's dashboard) and 3 (Tala
 Massage, adventure tickets) come later — see the build handoff.

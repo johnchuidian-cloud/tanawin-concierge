@@ -51,6 +51,11 @@ function stars(n) { return '★'.repeat(n) + '☆'.repeat(5 - n); }
   // No session at all: this page has no login of its own on purpose — one
   // place to sign in, and it's the editor.
   if (!session) { location.replace('staff.html'); return; }
+  // Signed in is not enough since all staff can sign in (2026-12-17): reviews
+  // are Lexi's and Rio's. The database enforces it too (db/009); this just
+  // saves a non-admin from landing on an empty page.
+  const who = await signedInStaff(db);
+  if (!who || !who.isAdmin) { location.replace('staff.html'); return; }
 
   const { data, error } = await db.rpc('concierge_feedback_months');
   if (error) {

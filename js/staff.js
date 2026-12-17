@@ -1,9 +1,15 @@
-// Tanawin Concierge — staff content editor (admin-only).
+// Tanawin Concierge — staff page: content editor for admins, a staff view
+// for everyone else.
 //
 // Auth is Menu's: the same hidden GoTrue accounts (<slug>@tanawin.menu,
 // password "tanawin-menu-v1:<PIN>") — one set of PINs across both apps
-// because they share the Supabase project. RLS enforces admin-only writes
-// on concierge_content; this UI only shows admins in the picker.
+// because they share the Supabase project.
+//
+// Since 2026-12-17 every active staff member can sign in, so they can switch
+// to the guest view and open the welcome tour. Admins get the editor; others
+// get the staff view. That split is only what the page shows. The database
+// holds the actual rules: concierge_content writes are admin-only (RLS), and
+// guest reviews are admin-only (db/009).
 
 const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 const $ = id => document.getElementById(id);
@@ -35,7 +41,6 @@ function toast(msg, isError) {
   const { data: roster } = await db.from('staff')
     .select('slug, name, role')
     .eq('is_active', true)
-    .eq('role', 'admin')
     .order('sort_order');
   const picker = $('loginPicker');
   (roster || []).forEach(u => {
@@ -87,6 +92,22 @@ $('logoutBtn').onclick = async () => {
 // ---------- editor ----------
 
 async function showApp() {
+  const who = await signedInStaff(db);
+  if (!who) { location.reload(); return; }
+  me = me || who;
+  $('login').classList.add('hidden');
+  $('app').classList.remove('hidden');
+
+  if (!who.isAdmin) {
+    document.body.classList.add('is-staff');
+    $('topbarTag').textContent = 'Concierge staff';
+    $('staffHello').textContent = `Hi ${who.name}`;
+    $('staffHome').classList.remove('hidden');
+    return;
+  }
+
+  $('topbarTag').textContent = 'Concierge content';
+  $('editor').classList.remove('hidden');
   const { data, error } = await db.from('concierge_content').select('*');
   if (error) {
     toast('Could not load content — are you logged in as an admin?', true);
@@ -94,10 +115,22 @@ async function showApp() {
   }
   content = {};
   (data || []).forEach(row => { content[row.key] = row; });
-  $('login').classList.add('hidden');
-  $('app').classList.remove('hidden');
   buildEditor();
 }
+
+// Guest view now opens in the same tab (a switch, not a second window), so
+// leaving the editor could drop typing that was never saved. Each block notes
+// it has unsaved edits; a successful save clears it.
+const unsaved = new Set();
+$('blocks').addEventListener('input', e => {
+  const b = e.target.closest('.ed-block');
+  if (b && b.dataset.key) unsaved.add(b.dataset.key);
+});
+window.addEventListener('beforeunload', e => {
+  if (!unsaved.size) return;
+  e.preventDefault();
+  e.returnValue = '';
+});
 
 function val(key) { return (content[key] && content[key].value) || {}; }
 
@@ -125,6 +158,7 @@ async function save(key, value, opts = {}) {
     return false;
   }
   content[key] = { ...(content[key] || {}), ...payload };
+  unsaved.delete(key);
   toast('Saved — guests see this immediately');
   return true;
 }
@@ -168,6 +202,7 @@ function textArea(value) {
 function blockShell(title, key, hint) {
   const div = document.createElement('div');
   div.className = 'ed-block';
+  div.dataset.key = key;
   const h = document.createElement('h2');
   h.textContent = title;
   div.appendChild(h);
@@ -242,6 +277,7 @@ function rowsEditor(container, rows, columns, addLabel) {
 function buildEditor() {
   const root = $('blocks');
   root.innerHTML = '';
+  unsaved.clear();   // a redraw discards typing, so nothing is pending any more
 
   // Guest feedback — Google link config plus a read-only inbox of what guests
   // said. Not in the live request queue on purpose: feedback is read over
@@ -369,6 +405,114 @@ function buildEditor() {
       // whitespace only, so indentation is hers to control.
       message: msg.value.replace(/^(?:[ \t]*\r?\n)+/, '').replace(/\s+$/, ''),
     }));
+    root.appendChild(div);
+  }
+
+  // Welcome tour — what new guests see when staff type 1111 in the code box.
+  // Public (no room code), so the warning sits in the block itself.
+  {
+    const key = 'tour';
+    const div = blockShell('Welcome tour', key,
+      'Shown when someone types 1111 in the code box, or taps Welcome tour at the top of this page. Same **bold** / __italic__ marks as everywhere else.');
+    const warn = document.createElement('p');
+    warn.className = 'tip';
+    warn.textContent = 'Anyone can open the tour without a room code. Keep room codes, the wifi password and phone numbers out of these cards.';
+    div.appendChild(warn);
+
+    const saved = (Array.isArray(val(key).cards) ? val(key).cards : [])
+      .filter(c => c && typeof c === 'object');
+    let cards = (saved.length ? saved : DEFAULT_TOUR).map(c => ({ ...c }));
+
+    const list = document.createElement('div');
+    div.appendChild(list);
+
+    const grow = ta => { ta.style.height = 'auto'; ta.style.height = `${ta.scrollHeight + 2}px`; };
+
+    function draw() {
+      list.textContent = '';
+      cards.forEach((c, i) => {
+        const g = document.createElement('div');
+        g.className = 'tour-group';
+
+        const row = document.createElement('div');
+        row.className = 'ed-row';
+        const ico = textInput(c.ico, '🙂');
+        ico.className = 'tour-ico';
+        ico.setAttribute('aria-label', 'Emoji');
+        ico.oninput = () => { c.ico = ico.value; };
+        const title = textInput(c.title, 'Heading');
+        title.className = 'tour-title';
+        title.oninput = () => { c.title = title.value; };
+
+        const move = (from, to) => { cards.splice(to, 0, cards.splice(from, 1)[0]); unsaved.add(key); draw(); };
+        const up = document.createElement('button');
+        up.className = 'order-btn'; up.textContent = '↑'; up.disabled = i === 0;
+        up.setAttribute('aria-label', 'Move up');
+        up.onclick = () => move(i, i - 1);
+        const dn = document.createElement('button');
+        dn.className = 'order-btn'; dn.textContent = '↓'; dn.disabled = i === cards.length - 1;
+        dn.setAttribute('aria-label', 'Move down');
+        dn.onclick = () => move(i, i + 1);
+        const del = document.createElement('button');
+        del.className = 'row-del'; del.textContent = '✕';
+        del.setAttribute('aria-label', 'Remove card');
+        del.onclick = () => { cards.splice(i, 1); unsaved.add(key); draw(); };
+        row.append(ico, title, up, dn, del);
+
+        const body = textArea(c.body);
+        body.oninput = () => { c.body = body.value; grow(body); };
+        const f = document.createElement('div');
+        f.className = 'ed-field';
+        f.appendChild(body);
+
+        const menuLbl = document.createElement('label');
+        menuLbl.className = 'tour-menu';
+        const menuBox = document.createElement('input');
+        menuBox.type = 'checkbox';
+        menuBox.checked = !!c.menu;
+        menuBox.onchange = () => { c.menu = menuBox.checked; unsaved.add(key); };
+        menuLbl.append(menuBox, document.createTextNode(' Show as the pink food-menu link'));
+
+        g.append(row, f, menuLbl);
+        list.appendChild(g);
+        requestAnimationFrame(() => grow(body));
+      });
+    }
+    draw();
+
+    const add = document.createElement('button');
+    add.className = 'ed-add';
+    add.textContent = '+ Add a card';
+    add.onclick = () => { cards.push({ ico: '', title: '', body: '' }); unsaved.add(key); draw(); };
+    div.appendChild(add);
+
+    actions(div, key, () => {
+      const clean = cards
+        .map(c => ({ ico: (c.ico || '').trim(), title: (c.title || '').trim(), body: (c.body || '').replace(/\s+$/, ''), menu: !!c.menu }))
+        .filter(c => c.title || c.body);
+      if (!clean.length) {
+        toast('Keep at least one card, or use Reset to the standard tour.', true);
+        return;
+      }
+      return save(key, { cards: clean });
+    });
+    const reset = document.createElement('button');
+    reset.className = 'review-btn tour-actions-extra';
+    reset.textContent = 'Reset to the standard tour';
+    reset.onclick = () => {
+      if (!confirm('Put back the standard six cards? Your changes stay unsaved until you tap Save.')) return;
+      cards = DEFAULT_TOUR.map(c => ({ ...c }));
+      unsaved.add(key);
+      draw();
+    };
+    div.querySelector('.ed-actions').appendChild(reset);
+
+    const look = document.createElement('a');
+    look.className = 'fb-archive';
+    look.href = 'index.html?tour=1';
+    look.textContent = 'See the tour as guests see it →';
+    div.appendChild(look);
+
     root.appendChild(div);
   }
 

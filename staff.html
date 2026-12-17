@@ -15,7 +15,7 @@
   <div id="login" class="gate hidden">
     <img class="gate-logo" src="assets/tanawin-icon.jpg" alt="Tanawin">
     <div class="logo-mark gate-word">Tanaw<span class="logo-i">&#305;<span class="flower">&#10040;</span></span>n</div>
-    <p class="gate-sub">Concierge Content</p>
+    <p class="gate-sub">Concierge Staff</p>
     <div id="loginPicker"></div>
     <div id="loginPinWrap" class="hidden">
       <p class="gate-hint" id="loginWho"></p>
@@ -23,22 +23,41 @@
       <p id="loginError" class="gate-error hidden"></p>
       <p><button id="pickSomeoneElse" class="linklike">Someone else</button></p>
     </div>
-    <p class="gate-hint muted">Content editing is admin-only. Same name and PIN as the Menu dashboard.</p>
+    <p class="gate-hint muted">Same name and PIN as the Menu dashboard.</p>
   </div>
 
   <!-- ============ Editor ============ -->
   <div id="app" class="hidden">
     <header class="topbar">
-      <div class="logo-mark">Tanaw<span class="logo-i">&#305;<span class="flower">&#10040;</span></span>n <span class="topbar-tag">Concierge content</span></div>
+      <div class="logo-mark">Tanaw<span class="logo-i">&#305;<span class="flower">&#10040;</span></span>n <span class="topbar-tag" id="topbarTag">Concierge</span></div>
       <div class="topbar-right">
-        <a class="hub-btn" href="cards.html" title="Print room QR cards">&#128424; Room cards</a>
-        <a class="hub-btn" href="index.html?preview=1" target="_blank" rel="noopener" title="See the app as guests see it">&#128065; Guest view</a>
+        <a class="hub-btn admin-only" href="cards.html" title="Print room QR cards">&#128424; Room cards</a>
+        <!-- Same tab both ways: the guest view's banner has "Back to staff view". -->
+        <a class="hub-btn" href="index.html?preview=1" title="Switch to the app as guests see it">&#128065; Guest view</a>
+        <a class="hub-btn" href="index.html?tour=1" title="The welcome tour for new guests">&#128075; Welcome tour</a>
         <a class="hub-btn" id="hubBtn" href="#" title="Tanawin Hub">&#8962; Hub</a>
         <button id="logoutBtn" class="hub-btn">Log out</button>
       </div>
     </header>
 
-    <main id="editor">
+    <!-- Staff who are not admins: switch views, nothing to edit. -->
+    <main id="staffHome" class="hidden">
+      <div class="ed-block">
+        <h2 id="staffHello">Hi</h2>
+        <p class="ed-reviewed">You can switch to what guests see, and back, any time.</p>
+        <a class="view-btn" href="index.html?preview=1">
+          <span class="view-ico">&#128065;</span>
+          <span><strong>Guest view</strong><br><span class="muted">The Concierge exactly as guests see it in their room.</span></span>
+        </a>
+        <a class="view-btn" href="index.html?tour=1">
+          <span class="view-ico">&#128075;</span>
+          <span><strong>Welcome tour</strong><br><span class="muted">Show a new guest what the app does. On any phone, typing 1111 in the code box opens it too.</span></span>
+        </a>
+        <p class="ed-reviewed staff-note">Changing what guests see is for admins. Ask Lexi if something needs updating.</p>
+      </div>
+    </main>
+
+    <main id="editor" class="hidden">
       <p class="ed-note">Whatever you save here is what guests see, immediately. The
       "reviewed" date shows guests how fresh third-party info is (pools, prices) —
       tap <em>Mark reviewed</em> whenever you've confirmed a block is still correct.
@@ -54,6 +73,6 @@
   <script src="js/config.js"></script>
   <script src="js/staff.js"></script>
   <script src="js/update-check.js"></script>
-  <!-- build 2026-08-18a -->
+  <!-- build 2026-12-17a -->
 </body>
 </html>

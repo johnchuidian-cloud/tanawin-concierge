@@ -272,3 +272,30 @@
 .month-seg.seg-1 { background: var(--maroon); }
 
 #moreBtn { margin-top: 0.8rem; }
+
+/* ── Staff view (non-admin staff, 2026-12-17) ───────────────────────── */
+
+.view-btn {
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  border: 1px solid var(--line);
+  background: var(--cream);
+  border-radius: 12px;
+  padding: 0.8rem 0.9rem;
+  margin-bottom: 0.6rem;
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 0.92rem;
+}
+.view-btn strong { color: var(--maroon); }
+.view-ico { font-size: 1.4rem; flex-shrink: 0; }
+.staff-note { margin: 0.6rem 0 0; }
+body.is-staff .admin-only { display: none !important; }
+
+/* Welcome tour block: emoji box, title, arrows, delete on one row. */
+.tour-ico { flex: 0 0 3.4rem !important; text-align: center; font-size: 1.15rem !important; }
+.tour-title { flex: 1 1 5rem !important; }
+.tour-group { border-top: 1px solid var(--sand-deep); padding-top: 0.7rem; margin-top: 0.3rem; }
+.tour-menu { display: flex; align-items: center; gap: 0.4rem; font-size: 0.82rem; color: var(--ink-soft); margin: -0.3rem 0 0.6rem; }
+.tour-actions-extra { margin-left: auto; }

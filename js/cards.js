@@ -81,6 +81,12 @@ $('loginPin').oninput = async e => {
 // ---------- the cards page ----------
 
 async function showApp() {
+  // Every staff member can sign in to Concierge since 2026-12-17 (for the
+  // guest view), so a session alone no longer means admin. This page prints
+  // room codes: send anyone else back to the staff page. It is the screen's
+  // rule only; who can read `rooms` is set by Menu's policies on that table.
+  const who = await signedInStaff(db);
+  if (!who || !who.isAdmin) { location.replace('staff.html'); return; }
   const [roomsRes, wifiRes] = await Promise.all([
     db.from('rooms').select('name, code, kind').eq('is_active', true).order('name'),
     db.from('concierge_content').select('value').eq('key', 'wifi'),
