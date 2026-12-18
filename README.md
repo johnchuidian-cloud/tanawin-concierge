@@ -49,8 +49,7 @@ with an explicit "staff are back at 7am" message (hours in the
 |---|---|---|---|
 | Guest info | `index.html` | Guests | 6-digit room access code (same codes as Menu) |
 | Content editor | `staff.html` | Admins (Lexi) | Menu's staff login (name + PIN) |
-| Staff view | `staff.html` | All other staff | Same login; switch to guest view / welcome tour, no editing |
-| Welcome tour + guest preview | `index.html?tour=1` | Anyone with 1111 | None: no passwords or phone numbers in it |
+| Staff view | `staff.html` | All other staff | Same login; switch to the guest view and back, no editing |
 
 Guest content: wifi (with tap-to-copy + scan-to-join QR), Sinagtala pool hours,
 getting-around directions + swappable map, key facts (staff hours, last call,
@@ -76,17 +75,6 @@ bottom banner with "Back to staff view". Without a staff session the flag is
 inert and falls through to the normal code gate, so guests can never reach or
 even detect it. Room cards and the reviews archive send non-admins back to the
 staff view; reviews are admin-only in the database too (`db/009`).
-
-**Welcome tour + 1111 preview:** at the staff login, tap any name and type
-`1111` instead of the PIN (also works in the guest room code box). Nobody is
-signed in: it opens the welcome tour, a few cards introducing the Concierge
-and Menu, then "See the guest view", the real guest page with a "Done" bar.
-That view comes from `concierge_demo()` (`db/009`), which returns a fixed
-list of blocks and strips wifi passwords and every front-desk number in SQL,
-because anyone who learns 1111 can call it. Signed-in staff who open the tour
-get the full guest view after it instead. Admins edit the tour cards in the
-editor's "Welcome tour" block; until that is saved, or before `db/009` has
-been run, the built-in cards in `js/config.js` show.
 
 Phases 2 (requests + combined staff queue in Menu's dashboard) and 3 (Tala
 Massage, adventure tickets) come later — see the build handoff.

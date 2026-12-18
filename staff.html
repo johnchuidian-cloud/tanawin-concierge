@@ -24,7 +24,6 @@
       <p><button id="pickSomeoneElse" class="linklike">Someone else</button></p>
     </div>
     <p class="gate-hint muted">Same name and PIN as the Menu dashboard.</p>
-    <p class="gate-hint muted">Showing a new guest the app? Tap your name and type <strong>1111</strong> instead of your PIN.</p>
   </div>
 
   <!-- ============ Editor ============ -->
@@ -35,13 +34,12 @@
         <a class="hub-btn admin-only" href="cards.html" title="Print room QR cards">&#128424; Room cards</a>
         <!-- Same tab both ways: the guest view's banner has "Back to staff view". -->
         <a class="hub-btn" href="index.html?preview=1" title="Switch to the app as guests see it">&#128065; Guest view</a>
-        <a class="hub-btn" href="index.html?tour=1" title="The welcome tour for new guests">&#128075; Welcome tour</a>
         <a class="hub-btn" id="hubBtn" href="#" title="Tanawin Hub">&#8962; Hub</a>
         <button id="logoutBtn" class="hub-btn">Log out</button>
       </div>
     </header>
 
-    <!-- Staff who are not admins: switch views, nothing to edit. -->
+    <!-- Staff who are not admins: switch to the guest view, nothing to edit. -->
     <main id="staffHome" class="hidden">
       <div class="ed-block">
         <h2 id="staffHello">Hi</h2>
@@ -49,10 +47,6 @@
         <a class="view-btn" href="index.html?preview=1">
           <span class="view-ico">&#128065;</span>
           <span><strong>Guest view</strong><br><span class="muted">The Concierge exactly as guests see it in their room.</span></span>
-        </a>
-        <a class="view-btn" href="index.html?tour=1">
-          <span class="view-ico">&#128075;</span>
-          <span><strong>Welcome tour</strong><br><span class="muted">Show a new guest what the app does, then the guest view.</span></span>
         </a>
         <p class="ed-reviewed staff-note">Changing what guests see is for admins. Ask Lexi if something needs updating.</p>
       </div>
@@ -74,6 +68,6 @@
   <script src="js/config.js"></script>
   <script src="js/staff.js"></script>
   <script src="js/update-check.js"></script>
-  <!-- build 2026-12-18a -->
+  <!-- build 2026-12-18b -->
 </body>
 </html>

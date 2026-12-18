@@ -11,17 +11,11 @@ const $ = id => document.getElementById(id);
 
 const CODE_KEY = 'concierge_code';
 let roomCode = null;
-let demoContent = {};     // concierge_demo() result, reused by the guest view
-let tourFromLogin = false;
-let demoMode = false;     // guest view without a room code or a staff session
-let demoReady = false;    // concierge_demo() answered (db/009 has been run)
-let tourSignedIn = false; // a staff session opened the tour
 
 // ---------- boot ----------
 
 (async function boot() {
   const params = new URLSearchParams(location.search);
-  if (params.get('tour') === '1') return openTour(params.get('from') === 'login');
   if (params.get('preview') === '1' && await tryPreview()) return;
   const urlCode = (params.get('code') || '').replace(/\D/g, '');
   if (urlCode) {
@@ -84,7 +78,6 @@ $('gateCode').addEventListener('input', async e => {
   const code = e.target.value.replace(/\D/g, '').slice(0, 6);
   e.target.value = code;
   $('gateError').classList.add('hidden');
-  $('tourBtn').classList.toggle('hidden', code !== TOUR_CODE);
   if (code.length !== 6) return;
   $('gateBusy').classList.remove('hidden');
   const ok = await tryCode(code);
@@ -94,140 +87,6 @@ $('gateCode').addEventListener('input', async e => {
     $('gateError').classList.remove('hidden');
   }
 });
-
-// ---------- welcome tour + 1111 preview ----------
-//
-// Staff type 1111 instead of their PIN at the staff login (staff.js sends
-// them here with ?tour=1&from=login), or in this page's room code box. The
-// guest sees the tour, then the guest view. Decided entirely in the page:
-// 1111 never goes to concierge_bootstrap or to sign-in, so it opens no
-// session and costs nothing against the wrong-code throttle.
-//
-// Signed-in staff (the staff view's Welcome tour button) get the full guest
-// view after the tour. Everyone else gets concierge_demo(): the same guest
-// view, minus wifi passwords and front-desk numbers, which that function
-// withholds in SQL.
-
-// (demoContent, tourFromLogin, demoMode are declared at the top of the file:
-// boot() can reach openTour() before this point of the script has run.)
-
-$('tourBtn').onclick = () => {
-  $('gateCode').value = '';
-  $('tourBtn').classList.add('hidden');
-  openTour(false);
-};
-
-async function openTour(fromLogin) {
-  tourFromLogin = !!fromLogin;
-  demoContent = {};
-  demoReady = false;
-  try {
-    // db/009. Before that migration runs, or if it fails, the built-in tour
-    // cards stand in.
-    const { data, error } = await db.rpc('concierge_demo');
-    if (!error && data && typeof data === 'object') { demoContent = data; demoReady = true; }
-  } catch { /* built-in cards below */ }
-  try {
-    const { data: { session } } = await db.auth.getSession();
-    tourSignedIn = !!session;
-  } catch { tourSignedIn = false; }
-  // Without db/009 a signed-out preview would be a near-empty guest page, so
-  // the last button leads to the room code box instead. Once Lexi runs the
-  // migration it becomes "See the guest view" with no deploy.
-  $('tourDone').textContent = (tourSignedIn || demoReady)
-    ? 'See the guest view →'
-    : 'Enter your room code →';
-  const saved = arr(block(demoContent, 'tour').v.cards).filter(c => c && typeof c === 'object');
-  renderTour(saved.length ? saved : DEFAULT_TOUR, str(block(demoContent, 'welcome').v.message));
-
-  $('gate').classList.add('hidden');
-  $('app').classList.add('hidden');
-  $('tour').classList.remove('hidden');
-  window.scrollTo(0, 0);
-}
-
-function renderTour(cards, welcome) {
-  $('tourWelcome').classList.toggle('hidden', !welcome);
-  if (welcome) setFmt($('tourWelcomeText'), welcome);
-
-  const wrap = $('tourCards');
-  wrap.textContent = '';
-  let step = 0;
-  cards.forEach(c => {
-    const ico = str(c.ico), title = str(c.title), body = str(c.body);
-    if (!title && !body) return;
-    if (c.menu) {
-      // Drawn as the guest page's own food card. The bridge to Menu: no room
-      // code yet, so the guest can browse; ordering asks for the room there.
-      const sec = document.createElement('section');
-      sec.className = 'card link-card';
-      const a = document.createElement('a');
-      a.href = `${MENU_URL}/?from=concierge`;
-      const coin = document.createElement('span');
-      coin.className = 'card-ico menu-ico';
-      coin.textContent = ico;
-      const mid = document.createElement('span');
-      const strong = document.createElement('strong');
-      setFmt(strong, title);
-      const sub = document.createElement('span');
-      sub.className = 'menu-sub';
-      setFmt(sub, body);
-      mid.append(strong, document.createElement('br'), sub);
-      const arrow = document.createElement('span');
-      arrow.className = 'arrow';
-      arrow.textContent = '→';
-      a.append(coin, mid, arrow);
-      sec.appendChild(a);
-      wrap.appendChild(sec);
-      return;
-    }
-    step += 1;
-    const sec = document.createElement('section');
-    sec.className = 'card';
-    const h = document.createElement('h2');
-    const num = document.createElement('span');
-    num.className = 'step-num';
-    num.textContent = String(step);
-    const ic = document.createElement('span');
-    ic.className = 'card-ico';
-    ic.textContent = ico;
-    const t = document.createElement('span');
-    setFmt(t, title);
-    h.append(num, ic, t);
-    const p = document.createElement('p');
-    p.className = 'muted tour-body';
-    setFmt(p, body);
-    sec.append(h, p);
-    wrap.appendChild(sec);
-  });
-}
-
-// End of the tour: on to the guest view. Signed-in staff get the real one
-// (their session can read everything); anyone else the 1111 preview.
-$('tourDone').onclick = () => {
-  if (tourSignedIn) { location.href = 'index.html?preview=1'; return; }
-  if (demoReady) { showDemoGuest(); return; }
-  // db/009 not run yet: straight to the room code box.
-  $('tour').classList.add('hidden');
-  if (location.search) history.replaceState(null, '', location.pathname);
-  showGate();
-};
-
-function showDemoGuest() {
-  demoMode = true;
-  roomCode = null;          // requests and feedback say "Not available in preview"
-  render({ room: { name: 'Preview' }, content: demoContent });
-  $('previewText').textContent = 'Preview for new guests. Wifi passwords and phone numbers show once you enter your room code.';
-  const done = $('previewDone');
-  done.textContent = 'Done';
-  done.href = tourFromLogin ? 'staff.html' : 'index.html';
-  $('previewBar').classList.remove('hidden');
-  $('switchRoom').parentElement.classList.add('hidden');
-  $('tour').classList.add('hidden');
-  $('gate').classList.add('hidden');
-  $('app').classList.remove('hidden');
-  window.scrollTo(0, 0);
-}
 
 $('switchRoom').onclick = () => {
   localStorage.removeItem(CODE_KEY);
@@ -851,12 +710,6 @@ function renderWifi(v) {
     name.className = 'wifi-name';
     name.textContent = net.name;
     info.appendChild(name);
-    if (!net.password && demoMode) {
-      const note = document.createElement('div');
-      note.className = 'muted wifi-demo-note';
-      note.textContent = 'Password: on the card in your room';
-      info.appendChild(note);
-    }
     if (net.password) {
       const row = document.createElement('div');
       row.className = 'wifi-pass-row';
@@ -1018,7 +871,6 @@ function renderContact(v) {
   if (messenger) entries.push({ label: 'Messenger', value: `m.me/${messenger}`, href: `https://m.me/${encodeURIComponent(messenger)}` });
   if (viber) entries.push({ label: 'Viber', value: viber, href: `viber://chat?number=%2B${viber.replace(/\D/g, '')}` });
   $('contactEmpty').classList.toggle('hidden', entries.length > 0);
-  if (demoMode) $('contactEmpty').textContent = 'Our numbers show here once you enter your room code.';
   entries.forEach(e => {
     const a = document.createElement('a');
     a.className = 'contact-btn';
