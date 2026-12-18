@@ -25,7 +25,14 @@ const HUB_URL = 'https://tanawin-hub.tanawinbnb.workers.dev';
 const SECTION_ORDER = ['wifi', 'house_rules', 'requests', 'pool_hours',
   'getting_around', 'key_info', 'menu_card', 'contact', 'feedback'];
 
-// The welcome tour (shown when staff type 1111 in the code box). These are
+// Typed INSTEAD of a PIN at the staff login (or in the guest room code box):
+// shows a new guest the welcome tour, then the guest view. Nobody is signed
+// in; the guest view comes from concierge_demo(), which leaves out wifi
+// passwords and front-desk numbers. No staff PIN is 1111 (John, 2026-12-17),
+// and room codes are 6 digits, so it collides with neither.
+const TOUR_CODE = '1111';
+
+// The welcome tour's built-in cards. These are
 // the built-in cards: the guest page falls back to them until the tour has
 // been saved from the editor, and the editor's "Reset to the standard tour"
 // restores them. `menu: true` draws a card as the pink food-menu link.

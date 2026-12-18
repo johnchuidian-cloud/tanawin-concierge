@@ -26,13 +26,13 @@
     <button id="tourBtn" class="req-send gate-tour hidden">Open the welcome tour</button>
   </div>
 
-  <!-- Staff preview banner: shown when signed-in staff switch to the guest
-       view (index.html?preview=1) or open the tour from the staff page.
-       Guests never see it — without a staff session the preview flag just
-       falls through to the normal code gate. -->
+  <!-- Preview banner. Signed-in staff: on the guest view (?preview=1), with
+       "Back to staff view". The 1111 preview: on its guest view, with "Done".
+       Without a staff session ?preview=1 just falls through to the normal
+       code gate. -->
   <div id="previewBar" class="preview-bar hidden">
     <span id="previewText">Staff preview: this is exactly what guests see.</span>
-    <a href="staff.html">Back to staff view</a>
+    <a id="previewDone" href="staff.html">Back to staff view</a>
   </div>
 
   <!-- ============ Welcome tour (1111) ============
@@ -49,7 +49,7 @@
         <p id="tourWelcomeText"></p>
       </section>
       <div id="tourCards"></div>
-      <button id="tourDone" class="req-send tour-done">I have my room code &mdash; let me in</button>
+      <button id="tourDone" class="req-send tour-done">See the guest view &rarr;</button>
       <footer class="footer">
         <p>Tanawin Bed &amp; Breakfast · Sinagtala, Brgy Tala, Orani, Bataan</p>
       </footer>
@@ -194,6 +194,6 @@
   <script src="js/config.js"></script>
   <script src="js/app.js"></script>
   <script src="js/update-check.js"></script>
-  <!-- build 2026-12-17a -->
+  <!-- build 2026-12-18a -->
 </body>
 </html>

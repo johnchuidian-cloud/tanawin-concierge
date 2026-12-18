@@ -11,12 +11,15 @@ const $ = id => document.getElementById(id);
 
 const CODE_KEY = 'concierge_code';
 let roomCode = null;
+let demoContent = {};     // concierge_demo() result, reused by the guest view
+let tourFromLogin = false;
+let demoMode = false;     // guest view without a room code or a staff session
 
 // ---------- boot ----------
 
 (async function boot() {
   const params = new URLSearchParams(location.search);
-  if (params.get('tour') === '1') return openTour();
+  if (params.get('tour') === '1') return openTour(params.get('from') === 'login');
   if (params.get('preview') === '1' && await tryPreview()) return;
   const urlCode = (params.get('code') || '').replace(/\D/g, '');
   if (urlCode) {
@@ -90,40 +93,39 @@ $('gateCode').addEventListener('input', async e => {
   }
 });
 
-// ---------- welcome tour ----------
+// ---------- welcome tour + 1111 preview ----------
 //
-// Staff type 1111 in the code box to show a new guest what the app does
-// before they reach their room. Decided entirely in the page: 1111 never
-// goes to concierge_bootstrap, so it is not a code, opens no session, and
-// costs nothing against the wrong-code throttle.
+// Staff type 1111 instead of their PIN at the staff login (staff.js sends
+// them here with ?tour=1&from=login), or in this page's room code box. The
+// guest sees the tour, then the guest view. Decided entirely in the page:
+// 1111 never goes to concierge_bootstrap or to sign-in, so it opens no
+// session and costs nothing against the wrong-code throttle.
+//
+// Signed-in staff (the staff view's Welcome tour button) get the full guest
+// view after the tour. Everyone else gets concierge_demo(): the same guest
+// view, minus wifi passwords and front-desk numbers, which that function
+// withholds in SQL.
 
-const TOUR_CODE = '1111';
+// (demoContent, tourFromLogin, demoMode are declared at the top of the file:
+// boot() can reach openTour() before this point of the script has run.)
 
 $('tourBtn').onclick = () => {
   $('gateCode').value = '';
   $('tourBtn').classList.add('hidden');
-  openTour();
+  openTour(false);
 };
 
-async function openTour() {
-  let tour = {};
+async function openTour(fromLogin) {
+  tourFromLogin = !!fromLogin;
+  demoContent = {};
   try {
-    // Public read of exactly two rows (tour + welcome), db/009. Before that
-    // migration runs, or if it fails, the built-in cards stand in.
-    const { data, error } = await db.rpc('concierge_tour');
-    if (!error && data) tour = data;
+    // db/009. Before that migration runs, or if it fails, the built-in tour
+    // cards stand in and the guest view shows its empty-state lines.
+    const { data, error } = await db.rpc('concierge_demo');
+    if (!error && data && typeof data === 'object') demoContent = data;
   } catch { /* built-in cards below */ }
-  const saved = arr(block(tour, 'tour').v.cards).filter(c => c && typeof c === 'object');
-  renderTour(saved.length ? saved : DEFAULT_TOUR, str(block(tour, 'welcome').v.message));
-
-  // Staff who opened it from the staff page get the banner back.
-  try {
-    const { data: { session } } = await db.auth.getSession();
-    if (session) {
-      $('previewText').textContent = 'Staff preview: the welcome tour, as guests see it.';
-      $('previewBar').classList.remove('hidden');
-    }
-  } catch { /* guests: no banner */ }
+  const saved = arr(block(demoContent, 'tour').v.cards).filter(c => c && typeof c === 'object');
+  renderTour(saved.length ? saved : DEFAULT_TOUR, str(block(demoContent, 'welcome').v.message));
 
   $('gate').classList.add('hidden');
   $('app').classList.add('hidden');
@@ -187,16 +189,31 @@ function renderTour(cards, welcome) {
   });
 }
 
-$('tourDone').onclick = () => {
-  $('tour').classList.add('hidden');
-  $('previewBar').classList.add('hidden');
-  // A staff session may have opened the tour; the guest still needs the code
-  // box, so drop the ?tour=1 and go straight to it.
-  if (location.search) history.replaceState(null, '', location.pathname);
-  const saved = localStorage.getItem(CODE_KEY) || '';
-  if (saved.length === 6) { tryCode(saved).then(ok => { if (!ok) showGate(); }); return; }
-  showGate();
+// End of the tour: on to the guest view. Signed-in staff get the real one
+// (their session can read everything); anyone else the 1111 preview.
+$('tourDone').onclick = async () => {
+  try {
+    const { data: { session } } = await db.auth.getSession();
+    if (session) { location.href = 'index.html?preview=1'; return; }
+  } catch { /* fall through to the preview */ }
+  showDemoGuest();
 };
+
+function showDemoGuest() {
+  demoMode = true;
+  roomCode = null;          // requests and feedback say "Not available in preview"
+  render({ room: { name: 'Preview' }, content: demoContent });
+  $('previewText').textContent = 'Preview for new guests. Wifi passwords and phone numbers show once you enter your room code.';
+  const done = $('previewDone');
+  done.textContent = 'Done';
+  done.href = tourFromLogin ? 'staff.html' : 'index.html';
+  $('previewBar').classList.remove('hidden');
+  $('switchRoom').parentElement.classList.add('hidden');
+  $('tour').classList.add('hidden');
+  $('gate').classList.add('hidden');
+  $('app').classList.remove('hidden');
+  window.scrollTo(0, 0);
+}
 
 $('switchRoom').onclick = () => {
   localStorage.removeItem(CODE_KEY);
@@ -820,6 +837,12 @@ function renderWifi(v) {
     name.className = 'wifi-name';
     name.textContent = net.name;
     info.appendChild(name);
+    if (!net.password && demoMode) {
+      const note = document.createElement('div');
+      note.className = 'muted wifi-demo-note';
+      note.textContent = 'Password: on the card in your room';
+      info.appendChild(note);
+    }
     if (net.password) {
       const row = document.createElement('div');
       row.className = 'wifi-pass-row';
@@ -981,6 +1004,7 @@ function renderContact(v) {
   if (messenger) entries.push({ label: 'Messenger', value: `m.me/${messenger}`, href: `https://m.me/${encodeURIComponent(messenger)}` });
   if (viber) entries.push({ label: 'Viber', value: viber, href: `viber://chat?number=%2B${viber.replace(/\D/g, '')}` });
   $('contactEmpty').classList.toggle('hidden', entries.length > 0);
+  if (demoMode) $('contactEmpty').textContent = 'Our numbers show here once you enter your room code.';
   entries.forEach(e => {
     const a = document.createElement('a');
     a.className = 'contact-btn';

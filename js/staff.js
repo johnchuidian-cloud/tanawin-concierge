@@ -71,6 +71,13 @@ $('loginPin').oninput = async e => {
   e.target.value = pin;
   $('loginError').classList.add('hidden');
   if (pin.length !== 4 || !me) return;
+  // 1111 is not a PIN: it shows a new guest the welcome tour and then the
+  // guest view, with nobody signed in. Checked before any sign-in call, so
+  // it never reaches the auth server (and never counts as a wrong PIN).
+  if (pin === TOUR_CODE) {
+    location.href = 'index.html?tour=1&from=login';
+    return;
+  }
   const { error } = await db.auth.signInWithPassword({
     email: `${me.slug}@tanawin.menu`,
     password: `tanawin-menu-v1:${pin}`,
@@ -413,7 +420,7 @@ function buildEditor() {
   {
     const key = 'tour';
     const div = blockShell('Welcome tour', key,
-      'Shown when someone types 1111 in the code box, or taps Welcome tour at the top of this page. Same **bold** / __italic__ marks as everywhere else.');
+      'Shown when staff type 1111 instead of their PIN at the login, or tap Welcome tour at the top of this page. The guest view follows it. Same **bold** / __italic__ marks as everywhere else.');
     const warn = document.createElement('p');
     warn.className = 'tip';
     warn.textContent = 'Anyone can open the tour without a room code. Keep room codes, the wifi password and phone numbers out of these cards.';
