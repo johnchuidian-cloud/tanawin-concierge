@@ -99,6 +99,9 @@ async function showApp() {
   $('app').classList.remove('hidden');
 
   if (!who.isAdmin) {
+    // Suite rule for the ⌂ Hub button: admins -> Hub root, staff -> /staff
+    // (the staff launcher, which leaves out Lexi-only apps).
+    $('hubBtn').href = `${HUB_URL}/staff`;
     document.body.classList.add('is-staff');
     $('topbarTag').textContent = 'Concierge staff';
     $('staffHello').textContent = `Hi ${who.name}`;
