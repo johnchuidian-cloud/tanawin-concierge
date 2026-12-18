@@ -14,6 +14,8 @@ let roomCode = null;
 let demoContent = {};     // concierge_demo() result, reused by the guest view
 let tourFromLogin = false;
 let demoMode = false;     // guest view without a room code or a staff session
+let demoReady = false;    // concierge_demo() answered (db/009 has been run)
+let tourSignedIn = false; // a staff session opened the tour
 
 // ---------- boot ----------
 
@@ -118,12 +120,23 @@ $('tourBtn').onclick = () => {
 async function openTour(fromLogin) {
   tourFromLogin = !!fromLogin;
   demoContent = {};
+  demoReady = false;
   try {
     // db/009. Before that migration runs, or if it fails, the built-in tour
-    // cards stand in and the guest view shows its empty-state lines.
+    // cards stand in.
     const { data, error } = await db.rpc('concierge_demo');
-    if (!error && data && typeof data === 'object') demoContent = data;
+    if (!error && data && typeof data === 'object') { demoContent = data; demoReady = true; }
   } catch { /* built-in cards below */ }
+  try {
+    const { data: { session } } = await db.auth.getSession();
+    tourSignedIn = !!session;
+  } catch { tourSignedIn = false; }
+  // Without db/009 a signed-out preview would be a near-empty guest page, so
+  // the last button leads to the room code box instead. Once Lexi runs the
+  // migration it becomes "See the guest view" with no deploy.
+  $('tourDone').textContent = (tourSignedIn || demoReady)
+    ? 'See the guest view →'
+    : 'Enter your room code →';
   const saved = arr(block(demoContent, 'tour').v.cards).filter(c => c && typeof c === 'object');
   renderTour(saved.length ? saved : DEFAULT_TOUR, str(block(demoContent, 'welcome').v.message));
 
@@ -191,12 +204,13 @@ function renderTour(cards, welcome) {
 
 // End of the tour: on to the guest view. Signed-in staff get the real one
 // (their session can read everything); anyone else the 1111 preview.
-$('tourDone').onclick = async () => {
-  try {
-    const { data: { session } } = await db.auth.getSession();
-    if (session) { location.href = 'index.html?preview=1'; return; }
-  } catch { /* fall through to the preview */ }
-  showDemoGuest();
+$('tourDone').onclick = () => {
+  if (tourSignedIn) { location.href = 'index.html?preview=1'; return; }
+  if (demoReady) { showDemoGuest(); return; }
+  // db/009 not run yet: straight to the room code box.
+  $('tour').classList.add('hidden');
+  if (location.search) history.replaceState(null, '', location.pathname);
+  showGate();
 };
 
 function showDemoGuest() {
